@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2026.12.8
+
+- `trousers-inseam` minimum lowered to **15 in** (was 17 in) so a just-below-knee crop, such as a 15" or 16" legging, validates on trousers inseam. Overlap with `shorts-inseam` (2–24 in) is now **15–24 in**; product type still disambiguates. Values below 15 in remain invalid on trousers inseam.
+
 ## 2026.11.19
 
 - Adult shoe charts for Dune London, Esska, Mallet, Only The Blind, Penelope Chilvers, and Urban Outfitters cover shoes, boots, and trainers. Each brand publishes one footwear table, so a trainer or boot uses that chart instead of the default shoe chart. Salt-Water Sandals stays shoes-only: those rows are sandal tables.
