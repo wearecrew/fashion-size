@@ -478,6 +478,12 @@ def test_garment_inseam_length_bounds():
     assert size_from_attribute_option("in-shorts-inseam", '33"') is None
 
     assert (
+        Size.from_raw(15, INCH_TROUSERS_INSEAM)
+        .convert("cm", demographic=demographic)
+        .raw
+        == Decimal("38.1")
+    )
+    assert (
         Size.from_raw(17, INCH_TROUSERS_INSEAM)
         .convert("cm", demographic=demographic)
         .raw
@@ -496,7 +502,7 @@ def test_garment_inseam_length_bounds():
         == Decimal("55.88")
     )
     with pytest.raises(LengthOutOfRangeError):
-        Size.from_raw(Decimal("16.9"), INCH_TROUSERS_INSEAM).convert(
+        Size.from_raw(Decimal("14.9"), INCH_TROUSERS_INSEAM).convert(
             "cm", demographic=demographic
         )
 
@@ -564,7 +570,7 @@ def test_garment_inseam_length_bounds():
 
     assert SHORTS_INSEAM.length_range_start == Decimal("2")
     assert SHORTS_INSEAM.length_range_stop == Decimal("24")
-    assert TROUSERS_INSEAM.length_range_start == Decimal("17")
+    assert TROUSERS_INSEAM.length_range_start == Decimal("15")
     assert TROUSERS_INSEAM.length_range_stop == Decimal("42")
     assert HEM_LENGTH.length_range_start == Decimal("20")
     assert HEM_LENGTH.length_range_stop == Decimal("42")
@@ -591,6 +597,7 @@ def test_garment_inseam_length_bounds():
     )
     assert length_size_types_for_inches(16) == (
         SHORTS_INSEAM,
+        TROUSERS_INSEAM,
         INSIDE_LEG,
     )
     assert length_size_types_for_inches(18) == (
