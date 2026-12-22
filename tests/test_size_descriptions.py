@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from fashion_size import register_display_language
 from fashion_size.demographics import AgeGroup, Demographic, Gender
 from fashion_size.descriptions import decode_size_description, encode_size_description
 from fashion_size.product_types import ProductType
@@ -1236,6 +1237,28 @@ def test_encode_letter_one_displays_as_one_size():
     token = encode_size_description([Size("one size", LETTER_SIZE)], Locale.UK)
     assert token.text == "One size"
     assert token.used[0].raw == "ONE"
+
+
+def test_encode_label_words_follow_display_language():
+    register_display_language(lambda: "de")
+    age = encode_size_description([Size("5-6", AGE_YEARS_SIZE)], Locale.UK)
+    assert age.text == "5-6 Jahre"
+    one = encode_size_description([Size("one size", LETTER_SIZE)], Locale.UK)
+    assert one.text == "Einheitsgröße"
+    width = encode_size_description(
+        [Size("wide", SHOE_WIDTH_SIZE)],
+        Locale.UK,
+        preferred_regions=(Locale.UK,),
+        product_type=ProductType.SHOES,
+    )
+    assert width.text == "Weit"
+    listing = encode_size_description(
+        [Size("regular", TROUSER_LENGTH_SIZE)],
+        Locale.UK,
+        preferred_regions=(Locale.UK,),
+        product_type=ProductType.TROUSERS,
+    )
+    assert listing.text == "R"
 
 
 def test_encode_rejects_decode_only_formats_and_follows_age_group():
