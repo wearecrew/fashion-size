@@ -338,6 +338,11 @@ def resolve_display_language(locale: str | None = None) -> str:
     return language or "en-gb"
 
 
+def display_language_key(locale: str | None = None) -> str:
+    """Language subtag from a code such as ``de-de`` or ``fr``."""
+    return resolve_display_language(locale).split("-", 1)[0]
+
+
 def uses_inch_quote(locale: str | None = None) -> bool:
     """English locales typically mark inches with ``"``; others prefer `` in``."""
     language = resolve_display_language(locale)
@@ -462,16 +467,19 @@ class LabelVocabulary:
     Pairs are stored as tuples so a frozen size type that owns a vocabulary
     can be hashed. ``display`` maps a canonical token to English. ``aliases``
     maps a folded synonym (case and hyphens folded) onto that token.
-    ``regional`` replaces the English word for one locale. ``shorthand`` is
-    the short letter used in a listing such as ``30L`` or ``UK 10P``.
-    ``patterns`` are recognition expressions, each with a ``value`` group.
-    ``age_unit`` is ``months`` or ``years`` when the token is an age band
-    rather than a word.
+    ``regional`` replaces the English word for one locale. ``translations``
+    replaces the English word for a language such as ``de`` or ``fr``.
+    ``shorthand`` is the short letter used in a listing such as ``30L`` or
+    ``UK 10P``. ``patterns`` are recognition expressions, each with a
+    ``value`` group. ``age_unit`` is ``months`` or ``years`` when the token
+    is an age band rather than a word. Recognition stays on the English
+    aliases and patterns; translations are for display only.
     """
 
     display: tuple[tuple[str, str], ...] = ()
     aliases: tuple[tuple[str, str], ...] = ()
     regional: tuple[tuple[str, tuple[tuple[Locale, str], ...]], ...] = ()
+    translations: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
     shorthand: tuple[tuple[str, str], ...] = ()
     patterns: tuple[str, ...] = ()
     age_unit: str = ""
@@ -490,10 +498,25 @@ class LabelVocabulary:
             return token
         raise ValueError(raw)
 
-    def text(self, token: str, locale: Locale | None = None) -> str:
-        """Full word for ``token``, using ``locale`` when this vocabulary has one."""
+    def text(
+        self,
+        token: str,
+        locale: Locale | None = None,
+        language: str | None = None,
+    ) -> str:
+        """Full word for ``token``.
+
+        A non-English ``language`` uses ``translations`` when this vocabulary
+        has that word. Otherwise ``locale`` can supply a regional word, then
+        the English display form.
+        """
+        language_key = display_language_key(language) if language else None
         if self.age_unit:
-            return self._age_text(token)
+            return self._age_text(token, language_key)
+        if language_key and language_key != "en":
+            translated = dict(self.translated_words(token)).get(language_key)
+            if translated is not None:
+                return translated
         if locale is not None:
             translated = dict(self.regional_words(token)).get(locale)
             if translated is not None:
@@ -503,7 +526,12 @@ class LabelVocabulary:
         except KeyError as exc:
             raise ValueError(token) from exc
 
-    def listing_text(self, token: str, locale: Locale | None = None) -> str:
+    def listing_text(
+        self,
+        token: str,
+        locale: Locale | None = None,
+        language: str | None = None,
+    ) -> str:
         """Listing form for ``token``.
 
         Regions that prefer length short form get the shorthand letter when one
@@ -516,10 +544,16 @@ class LabelVocabulary:
             and (short := self.shorthand_for(token))
         ):
             return short
-        return self.text(token, locale)
+        return self.text(token, locale, language)
 
     def regional_words(self, token: str) -> tuple[tuple[Locale, str], ...]:
         for name, words in self.regional:
+            if name == token:
+                return words
+        return ()
+
+    def translated_words(self, token: str) -> tuple[tuple[str, str], ...]:
+        for name, words in self.translations:
             if name == token:
                 return words
         return ()
@@ -547,15 +581,16 @@ class LabelVocabulary:
             return _age_span(bare.group(1), bare.group(2))
         raise ValueError(text)
 
-    def _age_text(self, token: str) -> str:
+    def _age_text(self, token: str, language: str | None = None) -> str:
         match = re.fullmatch(r"(\d{1,2})(?:-(\d{1,2}))?", token)
         if match is None:
             raise ValueError(token)
         span = _age_span(match.group(1), match.group(2))
+        words = _AGE_UNIT_WORDS.get(language or "en", _AGE_UNIT_WORDS["en"])
         if self.age_unit == "months":
-            unit = "month" if span == "1" else "months"
+            unit = words["month"] if span == "1" else words["months"]
         else:
-            unit = "year" if span == "1" else "years"
+            unit = words["year"] if span == "1" else words["years"]
         return f"{span} {unit}"
 
 
@@ -563,11 +598,34 @@ def _age_span(start: str, end: str | None) -> str:
     return f"{int(start)}-{int(end)}" if end else str(int(start))
 
 
+_AGE_UNIT_WORDS: dict[str, dict[str, str]] = {
+    "en": {
+        "month": "month",
+        "months": "months",
+        "year": "year",
+        "years": "years",
+    },
+    "de": {
+        "month": "Monat",
+        "months": "Monate",
+        "year": "Jahr",
+        "years": "Jahre",
+    },
+    "fr": {
+        "month": "mois",
+        "months": "mois",
+        "year": "an",
+        "years": "ans",
+    },
+}
+
+
 def label_vocabulary(
     *,
     display: dict[str, str] | None = None,
     aliases: dict[str, str] | None = None,
     regional: dict[str, dict[Locale, str]] | None = None,
+    translations: dict[str, dict[str, str]] | None = None,
     shorthand: dict[str, str] | None = None,
     patterns: tuple[str, ...] = (),
     age_unit: str = "",
@@ -578,6 +636,10 @@ def label_vocabulary(
         aliases=tuple((aliases or {}).items()),
         regional=tuple(
             (token, tuple(words.items())) for token, words in (regional or {}).items()
+        ),
+        translations=tuple(
+            (token, tuple(words.items()))
+            for token, words in (translations or {}).items()
         ),
         shorthand=tuple((shorthand or {}).items()),
         patterns=patterns,
@@ -721,21 +783,38 @@ class SizeType:
         except ValueError as exc:
             raise ValueError(f"Unknown {self.label} value {raw!r}.") from exc
 
-    def label_text(self, token: str, locale: Locale | None = None) -> str:
-        """Full word for ``token``, or the regional word when ``locale`` has one."""
+    def label_text(
+        self,
+        token: str,
+        locale: Locale | None = None,
+        *,
+        language: str | None = None,
+    ) -> str:
+        """Full word for ``token``.
+
+        ``language`` is a code such as ``de`` or ``fr``. ``locale`` still
+        supplies a regional word such as French ``Court`` when no language
+        translation is used.
+        """
         if self.vocabulary is None:
             raise ValueError(f"{self.label} is not a label size type.")
         try:
-            return self.vocabulary.text(token, locale)
+            return self.vocabulary.text(token, locale, language)
         except ValueError as exc:
             raise ValueError(f"Unknown {self.label} token {token!r}.") from exc
 
-    def listing_text(self, token: str, locale: Locale | None = None) -> str:
+    def listing_text(
+        self,
+        token: str,
+        locale: Locale | None = None,
+        *,
+        language: str | None = None,
+    ) -> str:
         """Listing form for ``token``, including length short form when the region uses it."""
         if self.vocabulary is None:
             raise ValueError(f"{self.label} is not a label size type.")
         try:
-            return self.vocabulary.listing_text(token, locale)
+            return self.vocabulary.listing_text(token, locale, language)
         except ValueError as exc:
             raise ValueError(f"Unknown {self.label} token {token!r}.") from exc
 
@@ -945,6 +1024,14 @@ _LENGTH_REGIONAL = {
     "long": {Locale.FR: "Long"},
     "extra-long": {Locale.FR: "Très long"},
 }
+_LENGTH_TRANSLATIONS = {
+    "extra-short": {"de": "Extra kurz", "fr": "Très court"},
+    "short": {"de": "Kurz", "fr": "Court"},
+    "mid": {"de": "Midi", "fr": "Mi-long"},
+    "regular": {"de": "Normal", "fr": "Normal"},
+    "long": {"de": "Lang", "fr": "Long"},
+    "extra-long": {"de": "Extra lang", "fr": "Très long"},
+}
 _LENGTH_ALIASES = {
     "xs": "extra-short",
     "xshort": "extra-short",
@@ -980,6 +1067,7 @@ TROUSER_LENGTH_VOCABULARY = label_vocabulary(
     display=_LENGTH_DISPLAY,
     aliases=_LENGTH_ALIASES,
     regional=_LENGTH_REGIONAL,
+    translations=_LENGTH_TRANSLATIONS,
     shorthand=_LENGTH_SHORTHAND,
     patterns=(
         rf"(?<![A-Za-z])(?P<value>{_LENGTH_WORDS})(?![A-Za-z])",
@@ -992,6 +1080,7 @@ TOP_LENGTH_VOCABULARY = label_vocabulary(
     display=_LENGTH_DISPLAY,
     aliases=_LENGTH_ALIASES,
     regional=_LENGTH_REGIONAL,
+    translations=_LENGTH_TRANSLATIONS,
     shorthand=_LENGTH_SHORTHAND,
     patterns=(rf"(?<![A-Za-z])(?P<value>{_LENGTH_WORDS})(?![A-Za-z])",),
 )
@@ -1031,6 +1120,12 @@ SHOE_WIDTH_VOCABULARY = label_vocabulary(
         "wide": {Locale.FR: "Large"},
         "extra-wide": {Locale.FR: "Très large"},
     },
+    translations={
+        "narrow": {"de": "Schmal", "fr": "Étroit"},
+        "standard": {"de": "Normal", "fr": "Standard"},
+        "wide": {"de": "Weit", "fr": "Large"},
+        "extra-wide": {"de": "Extra weit", "fr": "Très large"},
+    },
     patterns=(
         r"(?<![A-Za-z])(?P<value>extra\s*wide|wide|narrow|standard|medium)(?:\s+fit)?(?![A-Za-z])",
         r"(?<![A-Za-z])(?P<value>[DEFGH])(?:\s*\([^)]*\))?(?![A-Za-z])",
@@ -1064,6 +1159,14 @@ PROPORTION_VOCABULARY = label_vocabulary(
     regional={
         "extra-tall": {Locale.FR: "Très grand"},
         "tall": {Locale.FR: "Grand"},
+    },
+    translations={
+        "extra-tall": {"de": "Extra lang", "fr": "Très grand"},
+        "tall": {"de": "Lang", "fr": "Grand"},
+        "regular": {"de": "Normal", "fr": "Normal"},
+        "petite": {"de": "Petite", "fr": "Petite"},
+        "short": {"de": "Kurz", "fr": "Court"},
+        "long": {"de": "Lang", "fr": "Long"},
     },
     shorthand={
         "petite": "P",
@@ -1132,6 +1235,9 @@ LETTER_VOCABULARY = label_vocabulary(
         "one size": "ONE",
         "onesize": "ONE",
         "os": "ONE",
+    },
+    translations={
+        "ONE": {"de": "Einheitsgröße", "fr": "Taille unique"},
     },
     patterns=(rf"(?<![A-Za-z0-9])(?P<value>{_LETTER_TOKEN})(?![A-Za-z0-9])",),
 )
@@ -2142,12 +2248,17 @@ class Size:
         region prefix, as do dress and shoe sizes. Cup sizes are the letter
         alone (``A``, ``DD``). Alpha ``MD`` / ``LG`` display as ``M`` / ``L``;
         ``raw`` stays ``MD`` / ``LG``. Persist ``raw``: parsing ``M`` or ``L``
-        reads them as cup letters.
+        reads them as cup letters. Label sizes use German or French wording
+        when the language is ``de`` or ``fr`` (``Normal``, ``Kurz``,
+        ``5-6 Jahre``, ``Einheitsgröße``). Other languages keep the English
+        words. Feed recognition stays English.
         """
         if self.size_unit.size_type.family == SizeFamily.LABEL and isinstance(
             self.raw, str
         ):
-            return label_display(self.size_unit.size_type, self.raw)
+            return self.size_unit.size_type.label_text(
+                self.raw, language=resolve_display_language(locale)
+            )
         if self.size_unit.length_unit and isinstance(self.raw, Decimal):
             return format_length_for_language(
                 self.raw, self.size_unit.length_unit, locale

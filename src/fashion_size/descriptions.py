@@ -80,6 +80,7 @@ from fashion_size.types import (
     length_value_in_range,
     normalize_cup_token,
     normalize_raw,
+    resolve_display_language,
     round_length_for_display,
     size_unit_for_length_unit,
     size_unit_for_locale,
@@ -1671,7 +1672,9 @@ class SizeDescription:
             return "", (), (
                 DiscardedToken(self._listing_text(waist, region), "out-of-range"),
             )
-        code = length.size_type.listing_text(str(length.raw), region)
+        code = length.size_type.listing_text(
+            str(length.raw), region, language=resolve_display_language()
+        )
         return f"{format_raw(waist_in.raw)}{code}", (waist_in, length), ()
 
     def _write_bra(
@@ -1687,9 +1690,14 @@ class SizeDescription:
     ) -> tuple[str, tuple[Size, ...], tuple[DiscardedToken, ...]]:
         generic = next(size for size in sizes if size.size_type is LETTER)
         cup = next(size for size in sizes if size.size_type in {CUP_SIZE, CUP_RANGE})
-        generic_text = generic.size_type.label_text(str(generic.raw), region)
+        language = resolve_display_language()
+        generic_text = generic.size_type.label_text(
+            str(generic.raw), region, language=language
+        )
         if cup.size_type is CUP_RANGE:
-            cup_text = cup.size_type.label_text(str(cup.raw), region)
+            cup_text = cup.size_type.label_text(
+                str(cup.raw), region, language=language
+            )
         else:
             cup_text = cup.display()
         return f"{generic_text} {cup_text}", (generic, cup), ()
@@ -1708,7 +1716,11 @@ class SizeDescription:
             parts.append(self._listing_text(shoe, region))
             used.append(shoe)
         if width is not None:
-            parts.append(width.size_type.listing_text(str(width.raw), region))
+            parts.append(
+                width.size_type.listing_text(
+                    str(width.raw), region, language=resolve_display_language()
+                )
+            )
             used.append(width)
         return " ".join(parts), tuple(used), ()
 
@@ -1749,7 +1761,9 @@ class SizeDescription:
         """Dress or body measurement plus a sold-as length / proportion word."""
         label_size = next(size for size in sizes if size.size_type is secondary)
         dress = next((size for size in sizes if size.size_type is DRESS), None)
-        listing = label_size.size_type.listing_text(str(label_size.raw), region)
+        listing = label_size.size_type.listing_text(
+            str(label_size.raw), region, language=resolve_display_language()
+        )
         if dress is not None:
             return (
                 f"{self._listing_text(dress, region)}"
@@ -1809,7 +1823,9 @@ class SizeDescription:
         )
 
     def _proportion_suffix(self, proportion: Size, region: Locale) -> str:
-        label = proportion.size_type.listing_text(str(proportion.raw), region)
+        label = proportion.size_type.listing_text(
+            str(proportion.raw), region, language=resolve_display_language()
+        )
         if self._uses_length_short_form(proportion, region):
             return label
         return f" {label}"
@@ -1821,7 +1837,9 @@ class SizeDescription:
         marks do not appear in English listing text.
         """
         if size.size_type.family is SizeFamily.LABEL:
-            return size.size_type.listing_text(str(size.raw), region)
+            return size.size_type.listing_text(
+                str(size.raw), region, language=resolve_display_language()
+            )
         if size.size_unit.display_prefix and isinstance(size.raw, Decimal):
             token = format_raw(size.raw)
             if size.size_unit.length_unit:

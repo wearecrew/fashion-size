@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Size.localised_display` casts stored label values into German or French when the display language is `de` or `fr`: length, proportion, shoe width, age bands, and `One size`. `encode_size_description` uses the same wording for full label words. Listing short forms such as `R` stay region letters. `Size.display()` stays English. Feed recognition stays English.
+
 ## 2026.12.8
 
 - `trousers-inseam` minimum lowered to **15 in** (was 17 in) so a just-below-knee crop, such as a 15" or 16" legging, validates on trousers inseam. Overlap with `shorts-inseam` (2–24 in) is now **15–24 in**; product type still disambiguates. Values below 15 in remain invalid on trousers inseam.

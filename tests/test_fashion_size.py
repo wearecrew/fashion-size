@@ -50,6 +50,8 @@ from fashion_size.scales import (
 )
 from fashion_size.size_types import SizeTypeSlug
 from fashion_size.types import (
+    AGE_MONTHS_SIZE,
+    AGE_YEARS_SIZE,
     ATTRIBUTE_SIZE_TYPES,
     AU_BAND_SIZE,
     AU_CHEST_SIZE,
@@ -72,7 +74,12 @@ from fashion_size.types import (
     INCH_SHORTS_INSEAM,
     INCH_TROUSERS_INSEAM,
     INSIDE_LEG,
+    LETTER_SIZE,
+    PROPORTION_SIZE,
+    SHOE_WIDTH_SIZE,
     SHORTS_INSEAM,
+    TROUSER_LENGTH,
+    TROUSER_LENGTH_SIZE,
     TROUSERS_INSEAM,
     UK_ADULT_SHOE_SIZE,
     UK_BABY_SHOE_SIZE,
@@ -89,6 +96,7 @@ from fashion_size.types import (
     WAIST,
     IncompatibleSizeError,
     LengthOutOfRangeError,
+    Locale,
     MissingScaleError,
     Size,
     UnknownSizeError,
@@ -439,6 +447,51 @@ def test_length_conversion_and_display():
     register_display_language(lambda: "de")
     assert str(inches) == "32 in"
     assert inches.localised_display("en-gb") == '32"'
+
+
+def test_label_sizes_display_in_german_and_french():
+    regular = Size.from_raw("regular", TROUSER_LENGTH_SIZE)
+    assert regular.display() == "Regular"
+    assert regular.localised_display("en-gb") == "Regular"
+    assert regular.localised_display("de") == "Normal"
+    assert regular.localised_display("de-de") == "Normal"
+    assert regular.localised_display("fr") == "Normal"
+    assert Size.from_raw("short", TROUSER_LENGTH_SIZE).localised_display("de") == "Kurz"
+    assert Size.from_raw("short", TROUSER_LENGTH_SIZE).localised_display("fr") == "Court"
+    assert Size.from_raw("mid", TROUSER_LENGTH_SIZE).localised_display("fr") == "Mi-long"
+    assert Size.from_raw("mid", TROUSER_LENGTH_SIZE).localised_display("de") == "Midi"
+    assert TROUSER_LENGTH.label_text("regular", Locale.FR) == "Normal"
+    assert TROUSER_LENGTH.label_text("regular", language="de") == "Normal"
+
+    assert Size.from_raw("wide", SHOE_WIDTH_SIZE).localised_display("de") == "Weit"
+    assert Size.from_raw("wide", SHOE_WIDTH_SIZE).localised_display("fr") == "Large"
+    assert Size.from_raw("standard", SHOE_WIDTH_SIZE).display() == "Standard"
+
+    assert Size.from_raw("petite", PROPORTION_SIZE).localised_display("de") == "Petite"
+    assert Size.from_raw("tall", PROPORTION_SIZE).localised_display("de") == "Lang"
+    assert Size.from_raw("tall", PROPORTION_SIZE).localised_display("fr") == "Grand"
+
+    assert Size.from_raw("one size", LETTER_SIZE).localised_display("de") == "Einheitsgröße"
+    assert Size.from_raw("one size", LETTER_SIZE).localised_display("fr") == "Taille unique"
+    assert Size.from_raw("M", LETTER_SIZE).localised_display("de") == "M"
+
+    assert Size.from_raw("1", AGE_MONTHS_SIZE).localised_display("de") == "1 Monat"
+    assert Size.from_raw("6", AGE_MONTHS_SIZE).localised_display("de") == "6 Monate"
+    assert Size.from_raw("6", AGE_MONTHS_SIZE).localised_display("fr") == "6 mois"
+    assert Size.from_raw("1", AGE_YEARS_SIZE).localised_display("de") == "1 Jahr"
+    assert Size.from_raw("5-6", AGE_YEARS_SIZE).localised_display("de") == "5-6 Jahre"
+    assert Size.from_raw("5-6", AGE_YEARS_SIZE).localised_display("fr") == "5-6 ans"
+    assert Size.from_raw("5-6", AGE_YEARS_SIZE).display() == "5-6 years"
+
+    register_display_language(lambda: "de")
+    assert str(regular) == "Normal"
+    assert regular.display() == "Regular"
+    assert regular.localised_display("fr") == "Normal"
+
+    with pytest.raises(ValueError):
+        Size.from_raw("Kurz", TROUSER_LENGTH_SIZE)
+    with pytest.raises(ValueError):
+        Size.from_raw("Court", TROUSER_LENGTH_SIZE)
 
 
 def test_garment_inseam_length_bounds():
