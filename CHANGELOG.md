@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2026.12.22
+
 - `Size.localised_display` casts stored label values into German or French when the display language is `de` or `fr`: length, proportion, shoe width, age bands, and `One size`. `encode_size_description` uses the same wording for full label words. Listing short forms such as `R` stay region letters. `Size.display()` stays English. Feed recognition stays English.
 
 ## 2026.12.8
